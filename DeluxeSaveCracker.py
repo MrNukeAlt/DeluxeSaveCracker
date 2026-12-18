@@ -44,6 +44,124 @@ DELUXE_PREMIUMS = [
     "TackAwesomizer",
 ]
 
+# Extracted from levelDefs.zip *Def.as entries (excluding LevelDef, PathSwitchAnimationDef,
+# Art/Dead/Map/Mask/Terrain/Water/Cracks/Obstacles/Behaviour/RoundStart/StartTile/class_*),
+# plus additional requested track IDs.
+DELUXE_TRACKS = [
+    "AlpineLake",
+    "AntHill",
+    "Archipelago",
+    "Ascension",
+    "AssemblyLine",
+    "BananaFactory",
+    "Beach",
+    "Beach2",
+    "Beach3",
+    "BeeHive",
+    "BirthdayCake",
+    "BloonCircles",
+    "Bloonhenge",
+    "BloonHengePillars",
+    "Bloontonium",
+    "BlueLaser",
+    "BrickWall",
+    "Canyon",
+    "Castle",
+    "CircuitBoard",
+    "Clifftop",
+    "Clouds",
+    "CountryRoad",
+    "DaiseyChain",
+    "Desert",
+    "Desert2",
+    "Desert3",
+    "DirectAssault",
+    "DirtRaceway",
+    "DNATest",
+    "Dockside",
+    "Dollar",
+    "DragStrip",
+    "Factory",
+    "Firecracker",
+    "Fireworks",
+    "Forest",
+    "Forest2",
+    "Forest3",
+    "FrozenOver",
+    "GoBananas",
+    "Grasslands",
+    "GrassyRoad",
+    "GreatSwitch",
+    "HauntedSwamp",
+    "HighTech",
+    "IceFlow",
+    "InterDimensional",
+    "Jungle",
+    "LavaFields",
+    "LavaStream1",
+    "LavaStream2",
+    "LavaStream3",
+    "LightningScar",
+    "MainStreet",
+    "Maze",
+    "MilitaryBase",
+    "MonkeyHeart",
+    "MonkeyLane",
+    "Moon1",
+    "Moon2",
+    "Moon3",
+    "MountMagma",
+    "MuddyRoad",
+    "OceanRoad",
+    "OldTimeRoad",
+    "OnTheClock",
+    "OriginalTrack",
+    "Park",
+    "Pipes",
+    "PoolTable",
+    "ProtectMonkeyVillage",
+    "PumpkinPatch",
+    "QuadBiking1",
+    "QuadBiking2",
+    "QuadBiking3",
+    "Racing",
+    "Racing2",
+    "Racing3",
+    "RailTrack",
+    "Rink",
+    "RinkRevenge",
+    "RiverBed",
+    "Riverbed",
+    "Runway",
+    "SantasWorkshop",
+    "ScorchedEarth",
+    "SkyRoad",
+    "Slalom",
+    "SnakeRiver",
+    "Snow",
+    "Snow2",
+    "Snow3",
+    "SpaceTruckin",
+    "SpaceTrucking",
+    "Spider",
+    "SweetTooth",
+    "Tap",
+    "TarPits",
+    "TheEye",
+    "TheGreatDivide",
+    "3TimesAround",
+    "ThreeTimesAround",
+    "TreeTops",
+    "Tunnels",
+    "Undersea1",
+    "Undersea2",
+    "Undersea3",
+    "Volcano",
+    "WhiteMoab",
+    "WorldTour",
+    "ZFactor",
+]
+
 XP_GATES = [
     0, 500, 1250, 2500, 4500, 7500, 12000, 18000, 26000, 36000,
     50000, 68000, 90000, 118000, 152000, 195000, 245000, 305000, 375000, 460000,
@@ -266,6 +384,7 @@ def apply_max_profile_as3(p: dict) -> dict:
         or _is_as3_vector(p.get("inventory"))
         or _is_as3_vector(p.get("agentProgresses"))
         or _is_as3_vector(p.get("premiums"))
+        or _is_as3_vector(p.get("trackMedals"))
         or _is_as3_vector(p.get("specialties"))
         or (isinstance(p.get("specialties"), dict) and "objectType" in p.get("specialties", {}))
     )
@@ -363,6 +482,44 @@ def apply_max_profile_as3(p: dict) -> dict:
             prem_map[prem_id] = entry
     merged_prems = list(prem_map.values())
     p["premiums"] = _as3_vec("profile::PremiumDef", merged_prems) if use_as3_vectors else merged_prems
+
+    medal_items = _extract_vec_list(p.get("trackMedals"))
+    medal_map = {}
+    for entry in medal_items:
+        if isinstance(entry, dict) and entry.get("track"):
+            key = (
+                str(entry["track"]),
+                int(entry.get("mode", 0) or 0),
+                bool(entry.get("reverse", False)),
+            )
+            item = dict(entry)
+            item["track"] = key[0]
+            item["mode"] = key[1]
+            item["reverse"] = key[2]
+            if use_as3_vectors:
+                item["objectType"] = "profile::TrackMedalDef"
+            medal_map[key] = item
+
+    for track_id in DELUXE_TRACKS:
+        for mode in (0, 1, 2):
+            for reverse in (False, True):
+                key = (track_id, mode, reverse)
+                if key not in medal_map:
+                    entry = {
+                        "track": track_id,
+                        "mode": mode,
+                        "reverse": reverse,
+                    }
+                    if use_as3_vectors:
+                        entry["objectType"] = "profile::TrackMedalDef"
+                    medal_map[key] = entry
+
+    merged_medals = list(medal_map.values())
+    p["trackMedals"] = (
+        _as3_vec("profile::TrackMedalDef", merged_medals)
+        if use_as3_vectors
+        else merged_medals
+    )
 
     if isinstance(p.get("specialties"), dict) and "objectType" in p["specialties"]:
         spec = p["specialties"]
@@ -1276,7 +1433,7 @@ class BTD5EditorApp(tk.Tk):
         self.profile = apply_max_profile_as3(self.profile)
         self.render_all()
         self.status_var.set(
-            "Maxed XP, Monkey Money, unlocked AS3 towers & tower XP, and granted ConsumableFactory agents."
+            "Maxed XP, Monkey Money, unlocked AS3 towers & tower XP, granted ConsumableFactory agents, and populated track medals."
         )
 
     def reset_default(self):
